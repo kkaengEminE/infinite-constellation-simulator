@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>무한 별자리 시뮬레이터 - 이론과 실습</title>
+    <style>
+        body { background-color: #0a0e14; color: white; font-family: 'Pretendard', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 20px; }
+        #timer-display { font-size: 28px; font-weight: bold; color: #f1c40f; margin-bottom: 15px; font-variant-numeric: tabular-nums; }
+
+        #main-wrapper { display: flex; gap: 20px; align-items: flex-start; }
+
+        /* 왼쪽 패널: 가이드 및 기록 */
+        #left-panel { display: flex; flex-direction: column; gap: 15px; width: 280px; }
+        #info-panel { background: #1c2833; padding: 18px; border-radius: 10px; border-left: 5px solid #f1c40f; line-height: 1.6; font-size: 13.5px; }
+        #info-panel h4 { margin: 0 0 10px 0; color: #f1c40f; font-size: 16px; }
+        #record-container { background: #1c2833; padding: 15px; border-radius: 10px; height: 260px; overflow-y: auto; border: 1px solid #34495e; }
+        #record-container h4 { margin-top: 0; color: #f1c40f; border-bottom: 1px solid #34495e; padding-bottom: 5px; }
+        .record-item { font-size: 12px; border-bottom: 1px solid #2c3e50; padding: 8px 0; color: #bdc3c7; }
+        .record-item b { color: #2ecc71; }
+
+        /* 중앙: 메인 캔버스 */
+        #canvas-container { position: relative; width: 600px; height: 450px; border: 2px solid #34495e; background-color: #000; border-radius: 10px; box-shadow: 0 0 25px rgba(0,0,0,0.7); }
+        canvas { display: block; }
+
+        /* 오른쪽 패널: 예시 창 및 설정 */
+        #right-panel { display: flex; flex-direction: column; gap: 15px; width: 200px; }
+        #preview-box { background: #1c2833; padding: 10px; border-radius: 10px; border: 1px solid #f1c40f; text-align: center; }
+        #preview-canvas { background: #000; border-radius: 5px; margin-top: 10px; width: 180px; height: 135px; }
+        .preview-label { font-size: 12px; color: #f1c40f; font-weight: bold; }
+
+        .difficulty-selector { display: flex; flex-direction: column; gap: 5px; }
+        .diff-btn { background: #34495e; color: white; border: none; padding: 12px; cursor: pointer; border-radius: 5px; font-size: 13px; text-align: center; transition: 0.2s; }
+        .diff-btn.active { background: #f1c40f; color: black; font-weight: bold; }
+        .diff-btn:hover:not(.active) { background: #455a64; }
+
+        .controls { display: flex; gap: 15px; margin-top: 25px; }
+        button.main-btn { padding: 15px 45px; font-size: 19px; cursor: pointer; background-color: #f1c40f; border: none; border-radius: 8px; font-weight: bold; box-shadow: 0 4px 0 #d4ac0d; }
+        button.main-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #d4ac0d; }
+        #resetBtn { background-color: #e74c3c; color: white; box-shadow: 0 4px 0 #c0392b; }
+
+        #status { background: #1c2833; padding: 20px; border-radius: 10px; width: 560px; margin-top: 20px; border-bottom: 3px solid #34495e; }
+        .stats-row { display: flex; justify-content: space-around; width: 100%; font-size: 17px; }
+        .dice-box { color: #f1c40f; font-weight: bold; font-size: 22px; margin-left: 12px; }
+        .highlight { color: #f1c40f; font-weight: bold; }
+        #resultMessage { text-align: center; font-weight: bold; min-height: 45px; margin-top: 15px; font-size: 19px; }
+    </style>
+</head>
+<body>
+
+    <div id="timer-display">⏱ <span id="timer">0.00</span>s</div>
+
+    <div id="main-wrapper">
+        <div id="left-panel">
+            <div id="info-panel">
+                <h4>🐵 무한 원숭이 정리</h4>
+                원숭이가 타자기를 무한히 두드리면 셰익스피어 전집을 써낸다는 이론입니다.<br><br>
+                <strong>[실험 목적]</strong><br>
+                무작위한 주사위 던지기로 찍힌 점들이 우연히 <b>정교한 별자리 패턴</b>을 완성할 수 있는지, 그 확률의 장벽을 직접 체험해 봅니다.<br><br>
+                <strong>[방법]</strong><br>
+                우측 <b>TARGET SHAPE</b>와 1:1로 일치하는 위치에 별이 모두 모이면 성공입니다.
+            </div>
+            <div id="record-container">
+                <h4>📜 도전 기록</h4>
+                <div id="record-list"></div>
+            </div>
+        </div>
+
+        <div id="canvas-container">
+            <canvas id="starCanvas" width="600" height="450"></canvas>
+        </div>
+
+        <div id="right-panel">
+            <div id="preview-box">
+                <div class="preview-label">TARGET SHAPE</div>
+                <canvas id="preview-canvas" width="180" height="135"></canvas>
+            </div>
+            <div class="difficulty-selector">
+                <button class="diff-btn active" data-const="bigDipper">북두칠성 (난이도: 상)</button>
+                <button class="diff-btn" data-const="southernCross">남십자성 (난이도: 중)</button>
+                <button class="diff-btn" data-const="triangle">삼각형자리 (난이도: 중)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button id="rollBtn" class="main-btn">주사위 던지기 🎲</button>
+        <button id="resetBtn" class="main-btn">초기화 🔄</button>
+    </div>
+
+    <div id="status">
+        <div class="stats-row">
+            <div>던진 횟수: <span id="totalRolls" class="highlight">0</span> <span id="lastDice" class="dice-box"></span></div>
+            <div>찍힌 별: <span id="totalStars" class="highlight">0</span> / 20000</div>
+        </div>
+        <div id="resultMessage"></div>
+    </div>
+
+<script>
+    const canvas = document.getElementById('starCanvas');
+    const ctx = canvas.getContext('2d');
+    const preCanvas = document.getElementById('preview-canvas');
+    const preCtx = preCanvas.getContext('2d');
+    const rollBtn = document.getElementById('rollBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const recordList = document.getElementById('record-list');
+
+    const MAX_STARS = 20000;
+    const MATCH_RADIUS = 10;
+
+    const constellations = {
+        bigDipper: { name: "북두칠성", points: [
+            {x: 0.90, y: 0.18}, {x: 0.76, y: 0.22}, {x: 0.65, y: 0.35},
+            {x: 0.53, y: 0.53}, {x: 0.50, y: 0.70}, {x: 0.25, y: 0.62}, {x: 0.28, y: 0.45}
+        ]},
+        southernCross: { name: "남십자성", points: [
+            {x: 0.50, y: 0.15}, {x: 0.52, y: 0.85}, {x: 0.30, y: 0.50}, {x: 0.70, y: 0.55}
+        ]},
+        triangle: { name: "삼각형자리", points: [
+            {x: 0.30, y: 0.50}, {x: 0.70, y: 0.35}, {x: 0.72, y: 0.55}
+        ]}
+    };
+
+    let currentConstKey = 'bigDipper';
+    let totalRolls = 0;
+    let totalStars = 0;
+    let startTime = null;
+    let timerInterval;
+    let placedStars = [];
+
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            if(totalRolls > 0 && !confirm("실험 데이터가 초기화됩니다. 변경하시겠습니까?")) return;
+            document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentConstKey = btn.dataset.const;
+            resetSimulation();
+        });
+    });
+
+    function drawPreview() {
+        preCtx.clearRect(0, 0, preCanvas.width, preCanvas.height);
+        const template = constellations[currentConstKey].points;
+        const w = preCanvas.width, h = preCanvas.height;
+
+        preCtx.strokeStyle = "rgba(255, 255, 255, 0.6)";
+        preCtx.setLineDash([3, 3]);
+        preCtx.beginPath();
+        if(currentConstKey === 'southernCross') {
+            preCtx.moveTo(template[0].x*w, template[0].y*h); preCtx.lineTo(template[1].x*w, template[1].y*h);
+            preCtx.moveTo(template[2].x*w, template[2].y*h); preCtx.lineTo(template[3].x*w, template[3].y*h);
+        } else {
+            template.forEach((p, i) => {
+                i === 0 ? preCtx.moveTo(p.x*w, p.y*h) : preCtx.lineTo(p.x*w, p.y*h);
+            });
+            if(currentConstKey === 'triangle') preCtx.closePath();
+        }
+        preCtx.stroke();
+        template.forEach(p => {
+            preCtx.beginPath(); preCtx.arc(p.x*w, p.y*h, 3, 0, Math.PI*2);
+            preCtx.fillStyle = "#f1c40f"; preCtx.fill();
+        });
+    }
+
+    function checkAndDraw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        placedStars.forEach(s => {
+            ctx.beginPath(); ctx.arc(s.x, s.y, 1.2, 0, Math.PI*2);
+            ctx.fillStyle = "rgba(241, 196, 15, 0.4)"; ctx.fill();
+        });
+
+        const template = constellations[currentConstKey].points;
+        let matchedCoords = [];
+        let allMatched = template.every(target => {
+            const tx = target.x * canvas.width, ty = target.y * canvas.height;
+            const match = placedStars.find(s => Math.sqrt((s.x-tx)**2 + (s.y-ty)**2) <= MATCH_RADIUS);
+            if(match) matchedCoords.push(match);
+            return !!match;
+        });
+
+        if(allMatched) {
+            ctx.strokeStyle = "#e74c3c"; ctx.lineWidth = 3; ctx.beginPath();
+            if(currentConstKey === 'southernCross') {
+                ctx.moveTo(matchedCoords[0].x, matchedCoords[0].y); ctx.lineTo(matchedCoords[1].x, matchedCoords[1].y);
+                ctx.moveTo(matchedCoords[2].x, matchedCoords[2].y); ctx.lineTo(matchedCoords[3].x, matchedCoords[3].y);
+            } else {
+                matchedCoords.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+                if(currentConstKey === 'triangle') ctx.closePath();
+            }
+            ctx.stroke();
+
+            matchedCoords.forEach(p => {
+                ctx.beginPath(); ctx.arc(p.x, p.y, 5, 0, Math.PI*2);
+                ctx.fillStyle = "#e74c3c"; ctx.fill();
+                ctx.fillStyle = "#fff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+                ctx.fillText(p.rolls, p.x, p.y + 18);
+            });
+            stopSimulation(true);
+        }
+    }
+
+    rollBtn.addEventListener('click', () => {
+        if (!startTime) {
+            startTime = Date.now();
+            timerInterval = setInterval(() => {
+                document.getElementById('timer').innerText = ((Date.now() - startTime) / 1000).toFixed(2);
+            }, 50);
+        }
+        const dice = Math.floor(Math.random() * 6) + 1;
+        document.getElementById('lastDice').innerText = `🎲 ${dice}`;
+
+        for (let i = 0; i < dice; i++) {
+            if (totalStars < MAX_STARS) {
+                placedStars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    rolls: totalRolls + 1
+                });
+                totalStars++;
+            }
+        }
+        totalRolls++;
+        document.getElementById('totalRolls').innerText = totalRolls;
+        document.getElementById('totalStars').innerText = totalStars;
+        checkAndDraw();
+        if (totalStars >= MAX_STARS && !rollBtn.disabled) stopSimulation(false);
+    });
+
+    function addRecord(success) {
+        const time = document.getElementById('timer').innerText;
+        const constName = constellations[currentConstKey].name;
+        const item = document.createElement('div');
+        item.className = 'record-item';
+        item.innerHTML = `<b>[${constName}] ${success?'성공':'실패'}</b><br>시간: ${time}s / 시도: ${totalRolls}회 / 별: ${totalStars}개`;
+        recordList.prepend(item);
+    }
+
+    function stopSimulation(success) {
+        clearInterval(timerInterval);
+        rollBtn.disabled = true;
+        addRecord(success);
+        document.getElementById('resultMessage').innerHTML = success
+            ? `<span style="color:#2ecc71">🎊 기적 발생! 별자리가 완성되었습니다! 🎊</span>`
+            : `<span style="color:#e74c3c">실패! 2만 개의 별로도 기적은 쉽지 않네요.</span>`;
+    }
+
+    function resetSimulation() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        placedStars = []; totalRolls = 0; totalStars = 0; startTime = null;
+        clearInterval(timerInterval);
+        document.getElementById('timer').innerText = "0.00";
+        document.getElementById('resultMessage').innerText = "";
+        document.getElementById('totalRolls').innerText = "0";
+        document.getElementById('totalStars').innerText = "0";
+        document.getElementById('lastDice').innerText = "";
+        rollBtn.disabled = false;
+        drawPreview();
+    }
+
+    resetBtn.addEventListener('click', resetSimulation);
+    drawPreview();
+</script>
+</body>
+</html>
